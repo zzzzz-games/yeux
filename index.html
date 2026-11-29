@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>YEUX FERMÉS</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#fff;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+  #c{position:fixed;inset:0;width:100%;height:100%}
+  #msg{position:fixed;left:0;right:0;top:12%;text-align:center;font-size:clamp(26px,7vw,52px);font-weight:700;padding:0 20px;pointer-events:none;transition:opacity .4s}
+  #sub{position:fixed;left:0;right:0;top:calc(12% + 70px);text-align:center;font-size:16px;color:#888;pointer-events:none;padding:0 24px}
+  #score{position:fixed;top:14px;left:0;right:0;text-align:center;color:#4f4;font-size:15px;letter-spacing:3px;pointer-events:none}
+  .g{color:#4f4}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="score"></div>
+<div id="msg"></div>
+<div id="sub"></div>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+var msg=document.getElementById('msg'),sub=document.getElementById('sub'),scoreEl=document.getElementById('score');
+var W,H,dpr=Math.min(devicePixelRatio||1,2);
+function rs(){W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+addEventListener('resize',rs);
+
+var state='idle'; // idle | holding | shape | over
+var pid=null,fx=0,fy=0,shape=null,streak=0,best=+(localStorage.getItem('yeux_best')||0);
+var t1=null,t2=null,gracePid=0,overAt=0;
+var R=function(){return Math.max(46,Math.min(W,H)*0.17)};
+
+function say(m,s,green){msg.innerHTML=green?'<span class="g">'+m+'</span>':m;sub.textContent=s||'';msg.style.opacity=m?1:0}
+function hud(){scoreEl.textContent=streak||best?('SÉRIE '+streak+'  ·  RECORD '+best):''}
+
+/* son : bip WebAudio */
+var ac=null;
+function prime(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}
+}
+function beep(f,d,v){
+  if(!ac)return;try{var o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;
+  g.gain.value=v||0.25;o.connect(g);g.connect(ac.destination);var t=ac.currentTime;
+  g.gain.setValueAtTime(v||0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.start(t);o.stop(t+d+0.02)}catch(e){}
+}
+function openEyes(){
+  beep(880,0.18);setTimeout(function(){beep(1175,0.25)},160);
+}
+
+function reset(){
+  clearTimeout(t1);clearTimeout(t2);state='idle';shape=null;pid=null;
+  say('Fermez les yeux','Ouvrez les yeux au bip sonore');hud();draw();
+}
+
+function draw(){
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  if(shape){
+    ctx.beginPath();
+    if(shape.kind==='circle'){ctx.arc(shape.x,shape.y,shape.r,0,Math.PI*2)}
+    else{ctx.rect(shape.x-shape.r,shape.y-shape.r,shape.r*2,shape.r*2)}
+    ctx.fillStyle=state==='over'?'#4f4':'#4f4';ctx.fill();
+  }
+  if(state==='over'&&shape&&shape.fx!=null){
+    ctx.beginPath();ctx.arc(shape.fx,shape.fy,16,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+  }
+}
+
+function inShape(x,y){
+  if(shape.kind==='circle'){var dx=x-shape.x,dy=y-shape.y;return dx*dx+dy*dy<=shape.r*shape.r}
+  return Math.abs(x-shape.x)<=shape.r&&Math.abs(y-shape.y)<=shape.r;
+}
+
+function placeShape(){
+  var r=R(),kind=Math.random()<0.5?'circle':'square',m=r+10,x,y;
+  // une fois sur deux la forme apparaît pile sous le doigt, sinon ailleurs
+  if(Math.random()<0.5){
+    x=Math.max(m,Math.min(W-m,fx+(Math.random()-0.5)*r*0.8));
+    y=Math.max(m,Math.min(H-m,fy+(Math.random()-0.5)*r*0.8));
+  }else{
+    var tries=0;
+    do{x=m+Math.random()*(W-2*m);y=m+Math.random()*(H-2*m);tries++}
+    while(Math.hypot(x-fx,y-fy)<r*1.6&&tries<60);
+  }
+  shape={x:x,y:y,r:r,kind:kind};
+}
+
+function finish(win,why){
+  state='over';clearTimeout(t1);clearTimeout(t2);
+  if(shape){shape.hit=false;shape.fx=fx;shape.fy=fy}
+  if(win){streak++;if(streak>best){best=streak;localStorage.setItem('yeux_best',best)}
+    say('GAGNÉ','La forme est apparue sous ton doigt. Touchez pour rejouer.',true)}
+  else{say('PERDU',why+' Touchez pour rejouer.');streak=0}
+  hud();draw();overAt=Date.now();
+}
+
+cv.addEventListener('pointerdown',function(e){
+  e.preventDefault();
+  if(state==='over'){if(Date.now()-overAt>600)reset();return}
+  if(state==='idle'){
+    prime();pid=e.pointerId;fx=e.clientX;fy=e.clientY;state='holding';
+    say('Fermez les yeux','Ouvrez les yeux au bip sonore');draw();
+    t1=setTimeout(function(){ // le bip : la forme apparaît en même temps
+      if(state!=='holding')return;
+      openEyes();placeShape();state='shape';draw();say('','');
+      finish(inShape(fx,fy),'Ta forme est apparue ailleurs que sous ton doigt.');
+    },3000+Math.random()*3500);
+  }
+},{passive:false});
+cv.addEventListener('pointermove',function(e){if(e.pointerId===pid){fx=e.clientX;fy=e.clientY}},{passive:true});
+function up(e){
+  if(e.pointerId!==pid)return;
+  if(state==='holding'||state==='shape'){pid=null;
+    // doigt levé avant le signal = perdu
+    finish(false,'Vous avez levé le doigt avant le bip.');
+  }
+}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+addEventListener('contextmenu',function(e){e.preventDefault()});
+window.__yeux={get state(){return state},get shape(){return shape},get finger(){return [fx,fy]}};
+rs();reset();
+})();
+</script>
+</body>
+</html>
