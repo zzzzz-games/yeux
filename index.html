@@ -52,7 +52,7 @@ function openEyes(){
 
 function reset(){
   clearTimeout(t1);clearTimeout(t2);state='idle';shape=null;pid=null;
-  say('Fermez les yeux','Ouvrez les yeux au bip sonore');hud();draw();
+  say('Ferme les yeux.','Touche l\'écran. Ouvre les yeux au bip sonore.');hud();draw();
 }
 
 function draw(){
@@ -91,8 +91,8 @@ function finish(win,why){
   state='over';clearTimeout(t1);clearTimeout(t2);
   if(shape){shape.hit=false;shape.fx=fx;shape.fy=fy}
   if(win){streak++;if(streak>best){best=streak;localStorage.setItem('yeux_best',best)}
-    say('GAGNÉ','La forme est apparue sous ton doigt. Touchez pour rejouer.',true)}
-  else{say('PERDU',why+' Touchez pour rejouer.');streak=0}
+    say('GAGNÉ','Ton doigt est à côté de la forme. Touche pour rejouer.',true)}
+  else{say('PERDU',why+' Touche pour rejouer.');streak=0}
   hud();draw();overAt=Date.now();
 }
 
@@ -101,12 +101,16 @@ cv.addEventListener('pointerdown',function(e){
   if(state==='over'){if(Date.now()-overAt>600)reset();return}
   if(state==='idle'){
     prime();pid=e.pointerId;fx=e.clientX;fy=e.clientY;state='holding';
-    say('Fermez les yeux','Ouvrez les yeux au bip sonore');draw();
-    t1=setTimeout(function(){ // le bip : la forme apparaît en même temps
+    say('Ferme les yeux.','Touche l\'écran. Ouvre les yeux au bip sonore.');draw();
+    t1=setTimeout(function(){ // la forme apparaît en silence
       if(state!=='holding')return;
-      openEyes();placeShape();state='shape';draw();say('','');
-      finish(inShape(fx,fy),'Ta forme est apparue ailleurs que sous ton doigt.');
-    },3000+Math.random()*3500);
+      placeShape();state='shape';draw();say('','');
+      t2=setTimeout(function(){ // puis le bip
+        if(state!=='shape')return;
+        openEyes();
+        finish(!inShape(fx,fy),'Ton doigt est sur la forme.');
+      },1500+Math.random()*1500);
+    },2500+Math.random()*3500);
   }
 },{passive:false});
 cv.addEventListener('pointermove',function(e){if(e.pointerId===pid){fx=e.clientX;fy=e.clientY}},{passive:true});
@@ -114,7 +118,7 @@ function up(e){
   if(e.pointerId!==pid)return;
   if(state==='holding'||state==='shape'){pid=null;
     // doigt levé avant le signal = perdu
-    finish(false,'Vous avez levé le doigt avant le bip.');
+    finish(false,'Tu as levé le doigt avant le bip.');
   }
 }
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
