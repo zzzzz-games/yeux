@@ -127,5 +127,47 @@ window.__yeux={get state(){return state},get shape(){return shape},get finger(){
 rs();reset();
 })();
 </script>
+<script>
+/* v156 : encart "une idee pour ameliorer le jeu ?" sur l'ecran titre. Ecrit un commentaire anonyme (texte 3-300 car., sans lien, 1 toutes les 30 s par appareil, 1 toutes les 3 s au total cote serveur) dans Firebase /fb. Lecture impossible pour le public (reservee au proprietaire via la console Firebase). Aucune donnee personnelle envoyee : seulement le texte, le nom du jeu et l'heure. */
+(function () {
+  const DB = 'https://catharsis-jeu-default-rtdb.firebaseio.com', GAME = 'yeux';
+  const st = document.createElement('style');
+  st.textContent = '#fbBtn{white-space:nowrap;position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:9;font:bold 12px sans-serif;padding:6px 12px;background:rgba(0,0,0,.75);color:#fff;border:1px solid #fff;border-radius:14px;display:none;touch-action:manipulation}' +
+    '#fbBox{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.75);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding-top:8px}' +
+    '#fbBox>div{background:#000;color:#fff;border:2px solid #fff;border-radius:4px;padding:12px;width:min(92vw,420px);font-family:sans-serif}' +
+    '#fbBox h2{margin:0 0 6px;font-size:16px}#fbBox p{font-size:12px;color:#ccc;margin:4px 0}' +
+    '#fbBox textarea{box-sizing:border-box;width:100%;height:90px;font-size:15px;background:#111;color:#fff;border:2px solid #fff;border-radius:3px;padding:8px}' +
+    '#fbBox button{padding:10px;font-size:15px;font-weight:bold;background:#000;color:#fff;border:2px solid #fff;border-radius:3px;margin:6px 6px 0 0}#fbBox button.g{background:#14a33a}#fbBox .s{font-size:13px;color:#4cff6a;min-height:16px;margin-top:6px}';
+  document.head.appendChild(st);
+  const btn = document.createElement('button'); btn.id = 'fbBtn'; btn.textContent = 'Une idée pour améliorer le jeu ?'; document.body.appendChild(btn);
+  const box = document.createElement('div'); box.id = 'fbBox';
+  box.innerHTML = '<div><h2>Une idée pour améliorer le jeu ?</h2><p>Écris ton idée ou ce qui ne va pas. Anonyme : ne mets pas ton nom ni d\'infos personnelles. Pas de liens. 300 caractères max.</p>' +
+    '<textarea id="fbT" maxlength="300" placeholder="Ton commentaire…"></textarea><div class="s" id="fbS"></div><button class="g" id="fbSend">ENVOYER</button><button id="fbX">FERMER</button></div>';
+  document.body.appendChild(box);
+  const stop = e => e.stopPropagation();
+  for (const el of [btn, box]) for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown', 'keyup', 'keypress']) el.addEventListener(ev, stop);
+  const S = m => { document.getElementById('fbS').textContent = m; };
+  btn.onclick = () => { box.style.display = 'flex'; S(''); };
+  document.getElementById('fbX').onclick = () => { box.style.display = 'none'; };
+  let busy = false;
+  document.getElementById('fbSend').onclick = async () => {
+    if (busy) return; const t = document.getElementById('fbT').value.trim();
+    if (t.length < 3) { S('Écris au moins quelques mots.'); return; }
+    if (/(https?:|www\.)/i.test(t)) { S('Pas de liens, merci.'); return; }
+    let last = 0; try { last = +localStorage.getItem('fbLast') || 0; } catch (e) { }
+    if (Date.now() - last < 30000) { S('Attends un peu avant de renvoyer un commentaire.'); return; }
+    busy = true; S('Envoi…');
+    try {
+      const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), body = { fl: { '.sv': 'timestamp' } }; body['fb/' + id] = { m: t.slice(0, 300), g: GAME, t: { '.sv': 'timestamp' } };
+      const r = await fetch(DB + '/.json', { method: 'PATCH', body: JSON.stringify(body) });
+      if (!r.ok) throw 0; try { localStorage.setItem('fbLast', String(Date.now())); } catch (e) { }
+      document.getElementById('fbT').value = ''; S('Merci ! Ton commentaire est envoyé.');
+    } catch (e) { S('Pas envoyé (réseau ou trop de messages en même temps). Réessaie dans un instant.'); }
+    busy = false;
+  };
+  setInterval(() => { const on = window.__yeux && (window.__yeux.state === 'idle' || window.__yeux.state === 'over'); btn.style.display = on && box.style.display !== 'flex' ? 'block' : 'none'; }, 300);
+})();
+
+</script>
 </body>
 </html>
