@@ -47,7 +47,7 @@ function beep(f,d,v){
   g.gain.setValueAtTime(v||0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.start(t);o.stop(t+d+0.02)}catch(e){}
 }
 function openEyes(){
-  beep(880,0.18);setTimeout(function(){beep(1175,0.25)},160);
+  beep(1000,0.4);
 }
 
 function reset(){
@@ -100,7 +100,7 @@ cv.addEventListener('pointerdown',function(e){
   e.preventDefault();
   if(state==='over'){if(Date.now()-overAt>600)reset();return}
   if(state==='idle'){
-    prime();pid=e.pointerId;fx=e.clientX;fy=e.clientY;state='holding';
+    prime();setTimeout(function(){beep(660,0.15)},40);pid=e.pointerId;fx=e.clientX;fy=e.clientY;state='holding';
     say('Ferme les yeux.','Touche l\'écran. Ouvre les yeux au bip sonore.');draw();
     t1=setTimeout(function(){ // la forme apparaît en silence
       if(state!=='holding')return;
