@@ -47,7 +47,7 @@ function beep(f,d,v){
   g.gain.setValueAtTime(v||0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.start(t);o.stop(t+d+0.02)}catch(e){}
 }
 function openEyes(){
-  beep(1000,0.4);
+  beep(1000,0.4);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
 }
 
 function reset(){
